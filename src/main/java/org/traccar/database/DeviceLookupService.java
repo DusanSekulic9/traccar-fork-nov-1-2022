@@ -45,7 +45,7 @@ public class DeviceLookupService {
     private final Storage storage;
     private final Timer timer;
 
-    private static class IdentifierInfo {
+    private static final class IdentifierInfo {
         private long lastQuery;
         private long delay;
         private Timeout timeout;
