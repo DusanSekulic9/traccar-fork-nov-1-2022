@@ -46,7 +46,8 @@ dependencies {
     implementation "org.postgresql:postgresql:42.5.0"
     implementation "com.microsoft.sqlserver:mssql-jdbc:11.2.1.jre11"
     implementation "com.zaxxer:HikariCP:5.0.1"
-    implementation "io.netty:netty-all:4.1.82.Final"
+    implementation platform("io.netty:netty-bom:4.1.142.Final")
+    implementation "io.netty:netty-all"
     implementation "org.slf4j:slf4j-jdk14:2.0.3"
     implementation "com.google.inject:guice:$guiceVersion"
     implementation "com.google.inject.extensions:guice-servlet:$guiceVersion"
