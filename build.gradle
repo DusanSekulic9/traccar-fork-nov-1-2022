@@ -132,3 +132,16 @@ jar {
                 "Class-Path": configurations.runtimeClasspath.files.collect { "lib/$it.name" }.join(" "))
     }
 }
+
+tasks.register("runtimeCoordinates") {
+    def report = layout.buildDirectory.file("runtime-coordinates.txt")
+    def runtime = configurations.runtimeClasspath
+    doLast {
+        def coordinates = runtime.incoming.resolutionResult.allComponents.collect { it.id }
+                .findAll { it instanceof org.gradle.api.artifacts.component.ModuleComponentIdentifier }
+                .collect { [it.group, it.module, it.version].join(":") }.unique().sort()
+        def file = report.get().asFile
+        file.parentFile.mkdirs()
+        file.setText(coordinates.join("\n") + "\n", "UTF-8")
+    }
+}
