@@ -200,7 +200,7 @@ public class ReportUtils {
             xlsArea.setFormulaProcessor(new StandardFormulaProcessor());
             xlsArea.processFormulas();
         }
-        if(!xlsAreas.isEmpty()) {
+        if (!xlsAreas.isEmpty()) {
             transformer.deleteSheet(xlsAreas.get(0).getStartCellRef().getSheetName());
         }
         transformer.write();
