@@ -12,8 +12,8 @@ repositories {
 ext {
     guiceVersion = "5.1.0"
     jettyVersion = "12.1.16"
-    jerseyVersion = "2.37" // jersey 3 javax to jakarta
-    jacksonVersion = "2.13.4" // same version as jersey-media-json-jackson dependency
+    jerseyVersion = "2.48" // jersey 3 javax to jakarta
+    jacksonVersion = "2.23.1"
     protobufVersion = "3.21.7"
 }
 
@@ -57,7 +57,7 @@ dependencies {
     implementation "com.zaxxer:HikariCP:5.0.1"
     implementation platform("io.netty:netty-bom:4.1.142.Final")
     implementation "io.netty:netty-all"
-    implementation "org.slf4j:slf4j-jdk14:2.0.3"
+    implementation "org.slf4j:slf4j-jdk14:2.0.20"
     implementation "com.google.inject:guice:$guiceVersion"
     implementation "com.google.inject.extensions:guice-servlet:$guiceVersion"
     implementation "org.owasp.encoder:encoder:1.2.3"
@@ -75,8 +75,9 @@ dependencies {
     implementation "org.glassfish.jersey.media:jersey-media-json-jackson:$jerseyVersion"
     implementation "org.glassfish.jersey.inject:jersey-hk2:$jerseyVersion"
     implementation "org.glassfish.hk2:guice-bridge:2.6.1" // same version as jersey-hk2
-    implementation "com.fasterxml.jackson.jaxrs:jackson-jaxrs-json-provider:$jacksonVersion"
-    implementation "com.fasterxml.jackson.datatype:jackson-datatype-jsr353:$jacksonVersion"
+    implementation platform("com.fasterxml.jackson:jackson-bom:$jacksonVersion")
+    implementation "com.fasterxml.jackson.jaxrs:jackson-jaxrs-json-provider"
+    implementation "com.fasterxml.jackson.datatype:jackson-datatype-jsr353"
     implementation "org.liquibase:liquibase-core:4.16.1"
     implementation "com.sun.mail:javax.mail:1.6.2"
     implementation "org.jxls:jxls:2.4.7" // needs upgrade (wait for jexl 4)
@@ -90,10 +91,8 @@ dependencies {
     implementation "net.java.dev.jna:jna-platform:5.12.1"
     implementation "com.github.jnr:jnr-posix:3.1.15"
     implementation "com.google.protobuf:protobuf-java:$protobufVersion"
-    implementation "javax.xml.bind:jaxb-api:2.3.1"
-    implementation "com.sun.xml.bind:jaxb-core:3.0.2" // needs upgrade
-    implementation "com.sun.xml.bind:jaxb-impl:3.0.2" // needs upgrade
-    implementation "javax.activation:activation:1.1.1"
+    implementation "org.glassfish.jaxb:jaxb-runtime:2.3.9"
+    implementation "com.sun.activation:jakarta.activation:1.2.2"
     implementation "com.amazonaws:aws-java-sdk-sns:1.12.314"
     implementation ("com.google.firebase:firebase-admin:9.0.0") {
         exclude group: 'com.google.cloud', module: 'google-cloud-firestore'
