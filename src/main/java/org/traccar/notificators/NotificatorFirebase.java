@@ -16,7 +16,7 @@
  */
 package org.traccar.notificators;
 
-import com.google.auth.oauth2.GoogleCredentials;
+import com.google.auth.oauth2.ServiceAccountCredentials;
 import com.google.firebase.FirebaseApp;
 import com.google.firebase.FirebaseOptions;
 import com.google.firebase.messaging.AndroidConfig;
@@ -40,6 +40,7 @@ import javax.inject.Singleton;
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.io.InputStream;
+import java.nio.charset.StandardCharsets;
 import java.util.Arrays;
 import java.util.List;
 
@@ -54,10 +55,10 @@ public class NotificatorFirebase implements Notificator {
         this.notificationFormatter = notificationFormatter;
 
         InputStream serviceAccount = new ByteArrayInputStream(
-                config.getString(Keys.NOTIFICATOR_FIREBASE_SERVICE_ACCOUNT).getBytes());
+                config.getString(Keys.NOTIFICATOR_FIREBASE_SERVICE_ACCOUNT).getBytes(StandardCharsets.UTF_8));
 
         FirebaseOptions options = FirebaseOptions.builder()
-                .setCredentials(GoogleCredentials.fromStream(serviceAccount))
+                .setCredentials(ServiceAccountCredentials.fromStream(serviceAccount))
                 .build();
 
         FirebaseApp.initializeApp(options);
@@ -91,7 +92,7 @@ public class NotificatorFirebase implements Notificator {
                     .build();
 
             try {
-                var result = FirebaseMessaging.getInstance().sendMulticast(message);
+                var result = FirebaseMessaging.getInstance().sendEachForMulticast(message);
                 for (var response : result.getResponses()) {
                     if (!response.isSuccessful()) {
                         throw new MessageException(response.getException());

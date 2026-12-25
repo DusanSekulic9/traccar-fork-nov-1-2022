@@ -55,7 +55,7 @@ dependencies {
     implementation "org.postgresql:postgresql:42.7.15"
     implementation "com.microsoft.sqlserver:mssql-jdbc:13.6.3.jre11"
     implementation "com.zaxxer:HikariCP:7.1.0"
-    implementation platform("io.netty:netty-bom:4.1.142.Final")
+    implementation platform("io.netty:netty-bom:4.2.20.Final")
     implementation "io.netty:netty-all"
     implementation "org.slf4j:slf4j-jdk14:2.0.20"
     implementation "com.google.inject:guice:$guiceVersion"
@@ -110,7 +110,8 @@ dependencies {
     implementation "org.glassfish.jaxb:jaxb-runtime:2.3.9"
     implementation "com.sun.activation:jakarta.activation:1.2.2"
     implementation "software.amazon.awssdk:sns:2.61.7"
-    implementation ("com.google.firebase:firebase-admin:9.0.0") {
+    implementation platform("io.opentelemetry:opentelemetry-bom:1.67.0")
+    implementation ("com.google.firebase:firebase-admin:9.12.0") {
         exclude group: 'com.google.cloud', module: 'google-cloud-firestore'
     }
     testImplementation "junit:junit:4.13.2"
