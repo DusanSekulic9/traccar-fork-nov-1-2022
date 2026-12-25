@@ -331,10 +331,12 @@ public class ReportResource extends BaseResource {
     @Path("devices")
     @GET
     @Produces(EXCEL)
-    public Response getDevicesReport() {
-        return executeReport(getUserId(), false, stream -> {
-            devicesReportProvider.getDevicesInfo(stream);
-        });
+    public Response getDevicesReport() throws StorageException {
+        long userId = getUserId();
+        if (permissionsService.notAdmin(userId)) {
+            return Response.status(Response.Status.FORBIDDEN).build();
+        }
+        return executeReport(userId, false, devicesReportProvider::getDevicesInfo);
     }
 
 }

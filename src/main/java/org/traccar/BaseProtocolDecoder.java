@@ -24,7 +24,6 @@ import org.traccar.database.StatisticsManager;
 import org.traccar.helper.UnitsConverter;
 import org.traccar.helper.model.AttributeUtil;
 import org.traccar.model.Command;
-import org.traccar.model.Device;
 import org.traccar.model.Position;
 import org.traccar.session.ConnectionManager;
 import org.traccar.session.DeviceSession;
@@ -36,8 +35,8 @@ import java.net.InetSocketAddress;
 import java.net.SocketAddress;
 import java.util.Collection;
 import java.util.Date;
-import java.util.HashSet;
-import java.util.Set;
+import java.util.HashMap;
+import java.util.Map;
 import java.util.TimeZone;
 
 public abstract class BaseProtocolDecoder extends ExtendedObjectDecoder {
@@ -173,27 +172,34 @@ public abstract class BaseProtocolDecoder extends ExtendedObjectDecoder {
         if (statisticsManager != null) {
             statisticsManager.registerMessageReceived();
         }
-        Set<Long> deviceIds = new HashSet<>();
-        if (decodedMessage != null) {
-            if (decodedMessage instanceof Position) {
-                deviceIds.add(((Position) decodedMessage).getDeviceId());
-            } else if (decodedMessage instanceof Collection) {
-                Collection<Position> positions = (Collection) decodedMessage;
-                for (Position position : positions) {
-                    deviceIds.add(position.getDeviceId());
-                }
+        Map<Long, Position> latest = new HashMap<>();
+        if (decodedMessage instanceof Position) {
+            Position position = (Position) decodedMessage;
+            latest.put(position.getDeviceId(), position);
+        } else if (decodedMessage instanceof Collection) {
+            Collection<Position> positions = (Collection) decodedMessage;
+            for (Position position : positions) {
+                latest.merge(position.getDeviceId(), position, BaseProtocolDecoder::newerPosition);
             }
         }
-        if (deviceIds.isEmpty()) {
+        if (latest.isEmpty()) {
             DeviceSession deviceSession = getDeviceSession(channel, remoteAddress);
             if (deviceSession != null) {
-                deviceIds.add(deviceSession.getDeviceId());
+                latest.put(deviceSession.getDeviceId(), null);
             }
         }
-        for (long deviceId : deviceIds) {
-            connectionManager.updateDevice(deviceId, Device.STATUS_ONLINE, new Date());
-            sendQueuedCommands(channel, remoteAddress, deviceId);
+        for (var entry : latest.entrySet()) {
+            connectionManager.deviceReported(entry.getKey(), entry.getValue());
+            sendQueuedCommands(channel, remoteAddress, entry.getKey());
         }
+    }
+
+    private static Position newerPosition(Position first, Position second) {
+        if (first.getFixTime() != null
+                && (second.getFixTime() == null || first.getFixTime().after(second.getFixTime()))) {
+            return first;
+        }
+        return second;
     }
 
     protected void sendQueuedCommands(Channel channel, SocketAddress remoteAddress, long deviceId) {

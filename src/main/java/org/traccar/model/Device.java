@@ -60,11 +60,6 @@ public class Device extends GroupedModel implements Disableable {
     }
 
     public void setStatus(String status) {
-        if(this.status != null && status.equals(STATUS_ONLINE) && getInteger(Position.KEY_IGNITION) == 0){
-            this.status = STATUS_REDOVNO;
-            return;
-        }
-
         this.status = status;
     }
 

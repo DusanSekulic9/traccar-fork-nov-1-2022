@@ -54,6 +54,7 @@ import java.util.Objects;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.TimeUnit;
+import java.util.function.UnaryOperator;
 import java.util.stream.Collectors;
 
 @Singleton
@@ -210,7 +211,38 @@ public class ConnectionManager implements BroadcastInterface {
         }
     }
 
+    private static boolean isConnected(String status) {
+        return Device.STATUS_ONLINE.equals(status) || Device.STATUS_REDOVNO.equals(status);
+    }
+
+    private static String reportedStatus(String previous, Position position) {
+        Object ignition = position == null ? null : position.getAttributes().get(Position.KEY_IGNITION);
+        if (ignition instanceof Number) {
+            double value = ((Number) ignition).doubleValue();
+            if (value == 0 || value == 1) {
+                return value == 1 ? Device.STATUS_ONLINE : Device.STATUS_OFFLINE;
+            }
+        } else if (ignition != null) {
+            String value = ignition.toString().trim();
+            if ("true".equalsIgnoreCase(value) || "1".equals(value)) {
+                return Device.STATUS_ONLINE;
+            }
+            if ("false".equalsIgnoreCase(value) || "0".equals(value)) {
+                return Device.STATUS_OFFLINE;
+            }
+        }
+        return Device.STATUS_ONLINE.equals(previous) ? Device.STATUS_REDOVNO : previous;
+    }
+
+    public void deviceReported(long deviceId, Position position) {
+        updateDevice(deviceId, new Date(), previous -> reportedStatus(previous, position));
+    }
+
     public void updateDevice(long deviceId, String status, Date time) {
+        updateDevice(deviceId, time, previous -> status);
+    }
+
+    private void updateDevice(long deviceId, Date time, UnaryOperator<String> resolveStatus) {
         Device device = cacheManager.getObject(Device.class, deviceId);
         if (device == null) {
             try {
@@ -225,6 +257,7 @@ public class ConnectionManager implements BroadcastInterface {
         }
 
         String oldStatus = device.getStatus();
+        String status = resolveStatus.apply(oldStatus);
         device.setStatus(status);
 
         if (!status.equals(oldStatus)) {
@@ -257,10 +290,16 @@ public class ConnectionManager implements BroadcastInterface {
             timeout.cancel();
         }
 
-        if (status.equals(Device.STATUS_ONLINE)) {
+        boolean connected = isConnected(status);
+        if (connected || time != null) {
             timeouts.put(deviceId, timer.newTimeout(timeout1 -> {
-                if (!timeout1.isCancelled()) {
-                    deviceUnknown(deviceId);
+                if (timeouts.remove(deviceId, timeout1)) {
+                    if (connected) {
+                        deviceUnknown(deviceId);
+                    } else {
+                        // An ignition-off report still has a live session that must expire.
+                        removeDeviceSession(deviceId);
+                    }
                 }
             }, deviceTimeout, TimeUnit.SECONDS));
         }
@@ -288,7 +327,7 @@ public class ConnectionManager implements BroadcastInterface {
     public synchronized void updateDevice(boolean local, Device device) {
         if (local) {
             broadcastService.updateDevice(true, device);
-        } else if (Device.STATUS_ONLINE.equals(device.getStatus())) {
+        } else if (isConnected(device.getStatus())) {
             timeouts.remove(device.getId());
             removeDeviceSession(device.getId());
         }
