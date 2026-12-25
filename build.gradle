@@ -109,7 +109,7 @@ dependencies {
     implementation "org.json:json:20261213"
     implementation "org.glassfish.jaxb:jaxb-runtime:2.3.9"
     implementation "com.sun.activation:jakarta.activation:1.2.2"
-    implementation "com.amazonaws:aws-java-sdk-sns:1.12.314"
+    implementation "software.amazon.awssdk:sns:2.61.7"
     implementation ("com.google.firebase:firebase-admin:9.0.0") {
         exclude group: 'com.google.cloud', module: 'google-cloud-firestore'
     }

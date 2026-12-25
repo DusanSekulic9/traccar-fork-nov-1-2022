@@ -16,55 +16,53 @@
  */
 package org.traccar.sms;
 
-import com.amazonaws.auth.AWSStaticCredentialsProvider;
-import com.amazonaws.auth.BasicAWSCredentials;
-import com.amazonaws.handlers.AsyncHandler;
-import com.amazonaws.services.sns.AmazonSNSAsync;
-import com.amazonaws.services.sns.AmazonSNSAsyncClientBuilder;
-import com.amazonaws.services.sns.model.MessageAttributeValue;
-import com.amazonaws.services.sns.model.PublishRequest;
-
-import com.amazonaws.services.sns.model.PublishResult;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.traccar.config.Config;
 import org.traccar.config.Keys;
 
-import java.util.HashMap;
+import software.amazon.awssdk.auth.credentials.AwsBasicCredentials;
+import software.amazon.awssdk.auth.credentials.StaticCredentialsProvider;
+import software.amazon.awssdk.regions.Region;
+import software.amazon.awssdk.services.sns.SnsAsyncClient;
+import software.amazon.awssdk.services.sns.model.MessageAttributeValue;
+import software.amazon.awssdk.services.sns.model.PublishRequest;
+
 import java.util.Map;
 
 public class SnsSmsClient implements SmsManager {
     private static final Logger LOGGER = LoggerFactory.getLogger(SnsSmsClient.class);
 
-    private final AmazonSNSAsync snsClient;
+    private final SnsAsyncClient snsClient;
 
     public SnsSmsClient(Config config) {
-        BasicAWSCredentials awsCredentials = new BasicAWSCredentials(
-                config.getString(Keys.SMS_AWS_ACCESS), config.getString(Keys.SMS_AWS_SECRET));
-        snsClient = AmazonSNSAsyncClientBuilder.standard()
-                .withRegion(config.getString(Keys.SMS_AWS_REGION))
-                .withCredentials(new AWSStaticCredentialsProvider(awsCredentials)).build();
+        this(SnsAsyncClient.builder()
+                .region(Region.of(config.getString(Keys.SMS_AWS_REGION)))
+                .credentialsProvider(StaticCredentialsProvider.create(AwsBasicCredentials.create(
+                        config.getString(Keys.SMS_AWS_ACCESS), config.getString(Keys.SMS_AWS_SECRET))))
+                .build());
+    }
+
+    SnsSmsClient(SnsAsyncClient snsClient) {
+        this.snsClient = snsClient;
+    }
+
+    private static MessageAttributeValue stringAttribute(String value) {
+        return MessageAttributeValue.builder().dataType("String").stringValue(value).build();
     }
 
     @Override
     public void sendMessage(String destAddress, String message, boolean command) {
-        Map<String, MessageAttributeValue> smsAttributes = new HashMap<>();
-        smsAttributes.put("AWS.SNS.SMS.SenderID",
-                new MessageAttributeValue().withStringValue("SNS").withDataType("String"));
-        smsAttributes.put("AWS.SNS.SMS.SMSType",
-                new MessageAttributeValue().withStringValue("Transactional").withDataType("String"));
-
-        PublishRequest publishRequest = new PublishRequest().withMessage(message)
-                .withPhoneNumber(destAddress).withMessageAttributes(smsAttributes);
-
-        snsClient.publishAsync(publishRequest, new AsyncHandler<>() {
-            @Override
-            public void onError(Exception exception) {
-                LOGGER.error("SMS send failed", exception);
-            }
-
-            @Override
-            public void onSuccess(PublishRequest request, PublishResult result) {
+        var request = PublishRequest.builder()
+                .phoneNumber(destAddress)
+                .message(message)
+                .messageAttributes(Map.of(
+                        "AWS.SNS.SMS.SenderID", stringAttribute("SNS"),
+                        "AWS.SNS.SMS.SMSType", stringAttribute("Transactional")))
+                .build();
+        snsClient.publish(request).whenComplete((response, error) -> {
+            if (error != null) {
+                LOGGER.error("SMS send failed", error);
             }
         });
     }
