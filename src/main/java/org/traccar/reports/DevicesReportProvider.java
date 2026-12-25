@@ -15,7 +15,6 @@ import org.apache.poi.xssf.usermodel.XSSFSheet;
 import org.apache.poi.xssf.usermodel.XSSFWorkbook;
 import org.traccar.model.Device;
 import org.traccar.model.User;
-import org.traccar.reports.common.ReportUtils;
 import org.traccar.reports.model.UserDeviceItem;
 import org.traccar.storage.Storage;
 import org.traccar.storage.StorageException;
@@ -40,12 +39,9 @@ public class DevicesReportProvider {
     private static final String DEVICE_NAME = "UREĐAJ";
     private static final String TOTAL = "TOTAL";
 
-    private final ReportUtils reportUtils;
-
     @Inject
-    public DevicesReportProvider(Storage storage, ReportUtils reportUtils) {
+    public DevicesReportProvider(Storage storage) {
         this.storage = storage;
-        this.reportUtils = reportUtils;
     }
 
     public void getDevicesInfo(OutputStream stream) throws StorageException, IOException {
@@ -65,7 +61,9 @@ public class DevicesReportProvider {
             usersWithDevices.add(new UserDeviceItem(user, devices));
         }
 
-        createExcel(usersWithDevices, countedDevices).write(stream);
+        try (XSSFWorkbook workbook = createExcel(usersWithDevices, countedDevices)) {
+            workbook.write(stream);
+        }
     }
 
     private XSSFWorkbook createExcel(List<UserDeviceItem> usersWithDevices, Map<Long, Device> countedDevices) {
@@ -184,6 +182,9 @@ public class DevicesReportProvider {
 
     private void createTotal(XSSFSheet spreadsheet, Map<Long, Device> countedDevices) {
         XSSFRow row = spreadsheet.getRow(2);
+        if (row == null) {
+            row = createRow(spreadsheet, 2);
+        }
         int col;
         for (col = 2; col <= 7; col++) {
             row.createCell(col);

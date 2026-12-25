@@ -19,6 +19,9 @@ package org.traccar.reports.common;
 import org.apache.velocity.app.VelocityEngine;
 import org.apache.velocity.tools.generic.DateTool;
 import org.apache.velocity.tools.generic.NumberTool;
+import org.apache.commons.jexl3.JexlBuilder;
+import org.apache.commons.jexl3.introspection.JexlPermissions;
+import org.jxls.expression.JexlExpressionEvaluator;
 import org.jxls.area.Area;
 import org.jxls.builder.xls.XlsCommentAreaBuilder;
 import org.jxls.common.CellRef;
@@ -190,10 +193,18 @@ public class ReportUtils {
         return context;
     }
 
+    public Transformer createTransformer(InputStream input, OutputStream output) {
+        Transformer transformer = TransformerFactory.createTransformer(input, output);
+        var evaluator = (JexlExpressionEvaluator) transformer.getTransformationConfig().getExpressionEvaluator();
+        evaluator.setJexlEngine(new JexlBuilder().permissions(JexlPermissions.RESTRICTED.compose(
+                "org.traccar.model.*", "org.traccar.reports.*", "org.apache.velocity.tools.generic.*")).create());
+        return transformer;
+    }
+
     public void processTemplateWithSheets(
             InputStream templateStream, OutputStream targetStream, org.jxls.common.Context context) throws IOException {
 
-        Transformer transformer = TransformerFactory.createTransformer(templateStream, targetStream);
+        Transformer transformer = createTransformer(templateStream, targetStream);
         List<Area> xlsAreas = new XlsCommentAreaBuilder(transformer).build();
         for (Area xlsArea : xlsAreas) {
             xlsArea.applyAt(new CellRef(xlsArea.getStartCellRef().getCellName()), context);

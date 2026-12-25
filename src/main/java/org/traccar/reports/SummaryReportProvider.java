@@ -169,7 +169,7 @@ public class SummaryReportProvider {
             context.putVar("from", from);
             context.putVar("to", to);
             JxlsHelper.getInstance().setUseFastFormulaProcessor(false)
-                    .processTemplate(inputStream, outputStream, context);
+                    .processTemplate(context, reportUtils.createTransformer(inputStream, outputStream));
         }
     }
 }
