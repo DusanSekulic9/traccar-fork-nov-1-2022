@@ -1,5 +1,6 @@
 package org.traccar;
 
+import io.netty.channel.Channel;
 import io.netty.util.Timeout;
 import io.netty.util.Timer;
 import io.netty.util.TimerTask;
@@ -9,6 +10,7 @@ import org.mockito.ArgumentCaptor;
 import org.traccar.broadcast.BroadcastService;
 import org.traccar.config.Config;
 import org.traccar.database.CommandsManager;
+import org.traccar.database.DeviceLookupService;
 import org.traccar.database.NotificationManager;
 import org.traccar.model.Device;
 import org.traccar.model.Event;
@@ -19,6 +21,7 @@ import org.traccar.session.DeviceSession;
 import org.traccar.session.cache.CacheManager;
 import org.traccar.storage.Storage;
 
+import java.net.InetSocketAddress;
 import java.util.Date;
 import java.util.List;
 
@@ -33,16 +36,17 @@ public class DeviceStatusTest {
     private final Timeout timeout = mock(Timeout.class);
     private final NotificationManager notifications = mock(NotificationManager.class);
     private final BaseProtocolDecoder decoder = spy(new OsmAndProtocolDecoder(null));
+    private final CacheManager cache = mock(CacheManager.class);
+    private final DeviceLookupService lookup = mock(DeviceLookupService.class);
     private ConnectionManager manager;
 
     @Before
     public void setup() {
         device.setId(1);
-        CacheManager cache = mock(CacheManager.class);
         when(cache.getObject(Device.class, 1L)).thenReturn(device);
         when(timer.newTimeout(any(), anyLong(), any())).thenReturn(timeout);
         manager = new ConnectionManager(mock(Config.class), cache, mock(Storage.class),
-                notifications, timer, mock(BroadcastService.class), null);
+                notifications, timer, mock(BroadcastService.class), lookup);
         decoder.setConnectionManager(manager);
         decoder.setCommandsManager(mock(CommandsManager.class));
     }
@@ -55,6 +59,26 @@ public class DeviceStatusTest {
             position.getAttributes().put(Position.KEY_IGNITION, ignition);
         }
         return position;
+    }
+
+    @Test
+    public void testReconnectDuringDisconnect() throws Exception {
+        device.setUniqueId("test");
+        device.setStatus(Device.STATUS_ONLINE);
+        when(lookup.lookup(new String[]{"test"})).thenReturn(device);
+        Channel first = mock(Channel.class);
+        Channel second = mock(Channel.class);
+        when(first.remoteAddress()).thenReturn(new InetSocketAddress(10001));
+        when(second.remoteAddress()).thenReturn(new InetSocketAddress(10002));
+        manager.getDeviceSession(null, first, first.remoteAddress(), "test");
+        when(cache.getObject(Device.class, 1L)).thenAnswer(call -> {
+            manager.getDeviceSession(null, second, second.remoteAddress(), "test");
+            return device;
+        });
+        manager.deviceDisconnected(first, true);
+        assertEquals(second, manager.getDeviceSession(1).getChannel());
+        verify(cache, times(2)).addDevice(1);
+        verify(cache).removeDevice(1);
     }
 
     @Test

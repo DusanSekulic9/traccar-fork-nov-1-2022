@@ -185,11 +185,17 @@ public class ConnectionManager implements BroadcastInterface {
         Map<String, DeviceSession> endpointSessions = sessionsByEndpoint.remove(endpoint);
         if (endpointSessions != null) {
             for (DeviceSession deviceSession : endpointSessions.values()) {
-                if (supportsOffline) {
-                    updateDevice(deviceSession.getDeviceId(), Device.STATUS_OFFLINE, null);
+                long deviceId = deviceSession.getDeviceId();
+                // A reconnect can replace this session before the old channel finishes closing.
+                if (sessionsByDeviceId.remove(deviceId, deviceSession)) {
+                    try {
+                        if (supportsOffline) {
+                            updateDevice(deviceId, Device.STATUS_OFFLINE, null);
+                        }
+                    } finally {
+                        cacheManager.removeDevice(deviceId);
+                    }
                 }
-                sessionsByDeviceId.remove(deviceSession.getDeviceId());
-                cacheManager.removeDevice(deviceSession.getDeviceId());
             }
         }
     }
